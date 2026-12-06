@@ -68,15 +68,6 @@ const setLang = (lang: string) => {
   setLanguage(formData.language, false);
 };
 
-const toQuickStart = () => {
-  toPage({
-    path: "/instances",
-    query: {
-      from_install: 1
-    }
-  }).then(() => window.location.reload());
-};
-
 const toOverview = () => {
   toPage({
     path: "/",
@@ -106,18 +97,13 @@ const toOverview = () => {
         </a-typography>
 
         <div class="language-grid">
-          <div
-            v-for="lang in SUPPORTED_LANGS"
-            :key="lang.value"
-            class="language-card"
-            :class="{ 'language-card-active': formData.language === lang.value }"
-            @click="
+          <div v-for="lang in SUPPORTED_LANGS" :key="lang.value" class="language-card"
+            :class="{ 'language-card-active': formData.language === lang.value }" @click="
               () => {
                 formData.language = lang.value;
                 setLang(formData.language);
               }
-            "
-          >
+            ">
             <div class="language-card-inner language-label">
               {{ lang.label }}
             </div>
@@ -125,17 +111,12 @@ const toOverview = () => {
         </div>
 
         <div class="text-center mt-35 mb-5">
-          <a-button
-            type="primary"
-            size="large"
-            style="min-width: 160px; height: 48px; font-size: 16px"
-            @click="
-              () => {
-                setLang(formData.language);
-                step++;
-              }
-            "
-          >
+          <a-button type="primary" size="large" style="min-width: 160px; height: 48px; font-size: 16px" @click="
+            () => {
+              setLang(formData.language);
+              step++;
+            }
+          ">
             {{ t("TXT_CODE_5e9022f8") }}
             <ArrowRightOutlined />
           </a-button>
@@ -156,23 +137,11 @@ const toOverview = () => {
             </a-typography-text>
           </a-typography-paragraph>
         </a-typography>
-        <a-button
-          v-if="appState.isInstall"
-          disabled
-          class="mt-45 mb-45"
-          type="primary"
-          size="large"
-        >
+        <a-button v-if="appState.isInstall" disabled class="mt-45 mb-45" type="primary" size="large">
           {{ t("TXT_CODE_3371000d") }}
         </a-button>
-        <a-button
-          v-else
-          class="mt-45 mb-45"
-          type="primary"
-          size="large"
-          style="min-width: 160px; height: 48px; font-size: 16px"
-          @click="step = 2"
-        >
+        <a-button v-else class="mt-45 mb-45" type="primary" size="large"
+          style="min-width: 160px; height: 48px; font-size: 16px" @click="step = 2">
           {{ t("TXT_CODE_351aaf7") }}
         </a-button>
       </template>
@@ -192,32 +161,19 @@ const toOverview = () => {
           </a-typography-paragraph>
         </a-typography>
         <a-form ref="formRef" :model="formData" :label-col="{ span: 4 }" autocomplete="off">
-          <a-form-item
-            name="username"
-            :rules="[{ required: true, message: t('TXT_CODE_2695488c') }]"
-          >
-            <a-input
-              v-model:value="formData.username"
-              autocomplete="off"
-              :placeholder="t('TXT_CODE_eb9fcdad')"
-            />
+          <a-form-item name="username" :rules="[{ required: true, message: t('TXT_CODE_2695488c') }]">
+            <a-input v-model:value="formData.username" autocomplete="off" :placeholder="t('TXT_CODE_eb9fcdad')" />
           </a-form-item>
 
-          <a-form-item
-            name="password"
-            :rules="[
-              {
-                required: true,
-                pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{9,36}$/,
-                message: t('TXT_CODE_ad533c70')
-              }
-            ]"
-          >
-            <a-input-password
-              v-model:value="formData.password"
-              autocomplete="off"
-              :placeholder="t('TXT_CODE_551b0348')"
-            />
+          <a-form-item name="password" :rules="[
+            {
+              required: true,
+              pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{9,36}$/,
+              message: t('TXT_CODE_ad533c70')
+            }
+          ]">
+            <a-input-password v-model:value="formData.password" autocomplete="off"
+              :placeholder="t('TXT_CODE_551b0348')" />
           </a-form-item>
 
           <a-form-item :wrapper-col="{ span: 16 }">
@@ -229,35 +185,16 @@ const toOverview = () => {
       </template>
     </CardPanel>
   </div>
-  <div v-if="step === 3" class="install-page-container">
+  <div v-if="step === 3" class="install-page-container" style="text-align: center">
     <CardPanel :full-height="false" class="install-panel">
       <template #body>
-        <a-typography>
-          <a-typography-title :level="3">
-            {{ t("TXT_CODE_97be50a8") }}
-          </a-typography-title>
-          <a-typography-paragraph>
-            <a-typography-text>
-              {{ t("TXT_CODE_cd923ade") }}
-            </a-typography-text>
-          </a-typography-paragraph>
-        </a-typography>
-        <div class="final-btn mb-15" @click="toQuickStart">
-          <a-typography-title :level="5">
-            {{ t("TXT_CODE_6f98ccd7") }}
-          </a-typography-title>
-          <a-typography-text>
-            {{ t("TXT_CODE_b5ca0563") }}
-          </a-typography-text>
-        </div>
-        <div class="final-btn" @click="toOverview">
-          <a-typography-title :level="5">
-            {{ t("TXT_CODE_b69550bf") }}
-          </a-typography-title>
-          <a-typography-text>
-            {{ t("TXT_CODE_95df80df") }}
-          </a-typography-text>
-        </div>
+        <a-result class="p-10" status="success" :title="t('TXT_CODE_97be50a8')" :sub-title="t('TXT_CODE_5a455c84')">
+          <template #extra>
+            <a-button key="console" type="primary" @click="toOverview">
+              {{ t("TXT_CODE_637d8b7c") }}
+            </a-button>
+          </template>
+        </a-result>
       </template>
     </CardPanel>
   </div>
@@ -425,10 +362,12 @@ const toOverview = () => {
   0% {
     transform: scale(1);
   }
+
   20% {
     transform: scale(0.9);
     opacity: 1;
   }
+
   100% {
     transform: scale(1.6);
     opacity: 0;

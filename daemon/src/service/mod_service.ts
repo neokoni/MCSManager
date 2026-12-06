@@ -4,7 +4,7 @@ import StreamZip from "node-stream-zip";
 import path from "path";
 import toml from 'smol-toml';
 import yaml from "yaml";
-import downloadManager from "./download_manager";
+import downloadManager, { DOWNLOAD_STATUS } from "./download_manager";
 import { resolveMCDRServerRoot } from "./mcdr_service";
 import logger from "./log";
 import InstanceSubsystem from "./system_instance";
@@ -17,6 +17,7 @@ export interface ModInfo {
   description: string;
   type: "mod" | "plugin" | "unknown";
   file: string;
+  path?: string;
   enabled: boolean;
   hash?: string;
   folder?: string;
@@ -266,6 +267,7 @@ export class ModService {
                   description: metadata?.description || "",
                   type: metadata?.type || defaultType,
                   file: file,
+                  path: `${dirName}/${file}`,
                   enabled: enabled,
                   hash: hash,
                   folder: dirName.toLowerCase()
@@ -278,6 +280,7 @@ export class ModService {
                   description: "",
                   type: defaultType,
                   file: file,
+                  path: `${dirName}/${file}`,
                   enabled: enabled,
                   folder: dirName.toLowerCase()
                 });
@@ -302,7 +305,7 @@ export class ModService {
 
     // Remove duplicates
     const uniqueResult = result.filter(
-      (v, i, a) => a.findIndex((t) => t.file === v.file && t.folder === v.folder) === i
+      (v, i, a) => a.findIndex((t) => t.path === v.path) === i
     );
 
     // Filter by folder if specified
@@ -336,34 +339,40 @@ export class ModService {
     };
   }
 
-  public async toggleMod(instanceUuid: string, fileName: string): Promise<void> {
+  private async resolveModPath(instanceUuid: string, fileName: string): Promise<string> {
     const instance = InstanceSubsystem.getInstance(instanceUuid)!;
     const cwd = instance.absoluteCwdPath();
     const fileManager = new FileManager(
       resolveMCDRServerRoot(instance.config.type, cwd) ?? cwd,
       instance.config?.fileCode
     );
-    if (!fileManager.checkPath(fileName)) throw new Error("Invalid file name");
-    const rootDir = fileManager.toAbsolutePath(".");
-
     const possibleDirs = ["mods", "plugins", "Mods", "Plugins"];
-    let filePath = "";
-
-    for (const dirName of possibleDirs) {
-      const p = path.join(rootDir, dirName, fileName);
-      if (await fs.pathExists(p)) {
-        filePath = p;
-        break;
-      }
+    const parts = fileName.split("/");
+    const isWindows = process.platform === "win32";
+    if (
+      parts.length > 2 ||
+      (parts.length === 2 && !possibleDirs.includes(parts[0])) ||
+      parts.some(
+        (part) => !part || part === "." || part === ".." || (isWindows && /[\\:]/.test(part))
+      )
+    ) {
+      throw new Error("Invalid file name");
     }
 
-    if (!filePath) {
-      throw new Error("File not found");
+    const candidates =
+      parts.length === 2 ? [fileName] : possibleDirs.map((dir) => `${dir}/${fileName}`);
+    for (const candidate of candidates) {
+      const filePath = fileManager.toAbsolutePath(candidate);
+      if (await fs.pathExists(filePath)) return filePath;
     }
+    throw new Error("File not found");
+  }
 
+  public async toggleMod(instanceUuid: string, fileName: string): Promise<void> {
+    const filePath = await this.resolveModPath(instanceUuid, fileName);
     let newPath: string;
     if (fileName.endsWith(".disabled")) {
-      newPath = filePath.replace(".disabled", "");
+      newPath = filePath.slice(0, -".disabled".length);
     } else {
       newPath = filePath + ".disabled";
     }
@@ -372,30 +381,7 @@ export class ModService {
   }
 
   public async deleteMod(instanceUuid: string, fileName: string): Promise<void> {
-    const instance = InstanceSubsystem.getInstance(instanceUuid)!;
-    const cwd = instance.absoluteCwdPath();
-    const fileManager = new FileManager(
-      resolveMCDRServerRoot(instance.config.type, cwd) ?? cwd,
-      instance.config?.fileCode
-    );
-    if (!fileManager.checkPath(fileName)) throw new Error("Invalid file name");
-    const rootDir = fileManager.toAbsolutePath(".");
-
-    const possibleDirs = ["mods", "plugins", "Mods", "Plugins"];
-    let filePath = "";
-
-    for (const dirName of possibleDirs) {
-      const p = path.join(rootDir, dirName, fileName);
-      if (await fs.pathExists(p)) {
-        filePath = p;
-        break;
-      }
-    }
-
-    if (!filePath) {
-      throw new Error("File not found");
-    }
-
+    const filePath = await this.resolveModPath(instanceUuid, fileName);
     await fs.remove(filePath);
   }
 
@@ -404,7 +390,7 @@ export class ModService {
     url: string,
     fileName: string,
     type: "mod" | "plugin",
-    options: { fallbackUrl?: string } = {}
+    options: { fallbackUrl?: string; oldFileName?: string } = {}
   ) {
     const instance = InstanceSubsystem.getInstance(instanceUuid)!;
     const cwd = instance.absoluteCwdPath();
@@ -425,6 +411,34 @@ export class ModService {
       }
     }
 
+    let oldPath: string | undefined;
+    if (options.oldFileName) {
+      const parts = options.oldFileName.split("/");
+      const oldName = parts[parts.length - 1];
+      if (
+        parts.length > 2 ||
+        (parts.length === 2 && !variants.includes(parts[0])) ||
+        !FileManager.checkFileName(oldName) ||
+        !/\.jar(\.disabled)?$/.test(oldName)
+      ) {
+        throw new Error("Invalid old mod file name");
+      }
+      const directories = parts.length === 2 ? [parts[0]] : variants;
+      for (const dir of directories) {
+        const candidate = fileManager.toAbsolutePath(path.join(dir, oldName));
+        if (await fs.pathExists(candidate)) {
+          oldPath = candidate;
+          saveDir = dir;
+          break;
+        }
+      }
+      if (!oldPath) throw new Error("Old mod file not found");
+      if (!FileManager.checkFileName(fileName) || !/\.jar$/.test(fileName)) {
+        throw new Error("Invalid mod file name");
+      }
+      if (oldName.endsWith(".disabled")) fileName += ".disabled";
+    }
+
     const relativePath = path.join(saveDir, fileName);
     if (!fileManager.checkPath(relativePath)) throw new Error("Invalid file path");
     const targetPath = fileManager.toAbsolutePath(relativePath);
@@ -434,7 +448,37 @@ export class ModService {
     );
     logger.info(`[ModService] Options: ${JSON.stringify(options)}`);
 
-    await downloadManager.downloadFromUrl(url, targetPath, options.fallbackUrl);
+    if (!oldPath) {
+      await downloadManager.downloadFromUrl(url, targetPath, options.fallbackUrl);
+      return;
+    }
+
+    if (targetPath !== oldPath && (await fs.pathExists(targetPath))) {
+      throw new Error("Replacement file already exists");
+    }
+    const stagingPath = fileManager.toAbsolutePath(
+      path.join(saveDir, `.${crypto.randomUUID()}.jar.part`)
+    );
+    try {
+      await downloadManager.downloadFromUrl(url, stagingPath, options.fallbackUrl);
+      const task = downloadManager.tasks.find((task) => task.path === stagingPath);
+      if (task?.status !== DOWNLOAD_STATUS.COMPLETED) {
+        throw new Error("Mod download was canceled or did not complete");
+      }
+      fileManager.checkPath(targetPath);
+      fileManager.checkPath(oldPath);
+      await fs.rename(stagingPath, targetPath);
+      if (targetPath !== oldPath) {
+        try {
+          await fs.remove(oldPath);
+        } catch (err) {
+          await fs.remove(targetPath);
+          throw err;
+        }
+      }
+    } finally {
+      await fs.remove(stagingPath);
+    }
   }
 
   public async getModConfig(

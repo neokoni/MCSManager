@@ -14,8 +14,10 @@ const REPO = path.resolve(__dirname, "../../..");
 const SUITES = [
   "auth",
   "user",
+  "appearance",
   "instance",
   "files",
+  "mods",
   "streams",
   "dataplane",
   "proxy_advanced",

@@ -68,6 +68,7 @@ function getDefaultFrontendLayoutConfig(): IPageLayoutConfig[] {
         pageTitle: "MCSManager Panel",
         logoImage: "",
         backgroundImage: "",
+        pBgUrl: "",
         sidebarPosition: "right"
       }
     },
@@ -510,40 +511,6 @@ function getDefaultFrontendLayoutConfig(): IPageLayoutConfig[] {
           width: 12,
           height: LayoutCardHeight.AUTO,
           disableDelete: true
-        },
-        {
-          id: getRandomId(),
-          meta: {},
-          type: "EmptyCard",
-          title: "",
-          width: 12,
-          height: LayoutCardHeight.MINI
-        }
-      ]
-    },
-    {
-      page: "/quickstart",
-      items: [
-        {
-          id: getRandomId(),
-          meta: {},
-          type: "QuickStartFlow",
-          title: t("TXT_CODE_9b99b72e"),
-          width: 8,
-          height: LayoutCardHeight.AUTO
-        }
-      ]
-    },
-    {
-      page: "/quickstart/minecraft",
-      items: [
-        {
-          id: getRandomId(),
-          meta: {},
-          type: "McPreset",
-          title: "",
-          width: 12,
-          height: LayoutCardHeight.AUTO
         },
         {
           id: getRandomId(),

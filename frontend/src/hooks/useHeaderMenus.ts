@@ -31,7 +31,9 @@ export type SidebarRouteEntry = {
   type: "route";
   path: string;
   name: string | symbol | undefined;
+  icon?: Component;
   customClass?: string[];
+  onclick?: () => void;
 };
 
 /** Sidebar item: app menu (no submenu) */
@@ -84,7 +86,7 @@ export function useHeaderMenus() {
   };
 
   const menus = computed(() => {
-    return router
+    const routeEntries = router
       .getRoutes()
       .filter((v) => {
         if (v.path === "/" || !v.name) return false;
@@ -107,9 +109,12 @@ export function useHeaderMenus() {
       .map((r) => ({
         name: r.name,
         path: r.path,
+        icon: (r.meta as RouterMetaInfo).icon,
         meta: r.meta,
         customClass: r.meta.customClass ?? []
       }));
+
+    return routeEntries;
   });
 
   const appMenus = computed(() => {
@@ -262,7 +267,9 @@ export function useHeaderMenus() {
       type: "route",
       path: r.path,
       name: r.name,
-      customClass: Array.isArray(r.customClass) ? r.customClass : []
+      icon: r.icon,
+      customClass: Array.isArray(r.customClass) ? r.customClass : [],
+      onclick: (r.meta.onclick as () => void) ?? undefined
     }));
     const divider: SidebarDividerEntry = { type: "divider" };
     const appEntries: (SidebarAppEntry | SidebarAppDropdownEntry)[] = appMenus.value
